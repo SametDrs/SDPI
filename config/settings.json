@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "general": {
-    "start_with_windows": false,
-    "start_minimized": false,
+    "start_with_windows": true,
+    "start_minimized": true,
     "auto_connect_on_start": true,
-    "minimize_to_tray": false,
+    "minimize_to_tray": true,
     "auto_fallback": true,
     "auto_detect_discord": true,
     "launch_discord_on_start": true,
@@ -39,8 +39,8 @@
       2096,
       8443
     ],
-    "split_mode": "record_and_sni",
-    "reverse_order": true
+    "split_mode": "first_byte",
+    "reverse_order": false
   },
   "udp_strategy": {
     "mode": "observe"
