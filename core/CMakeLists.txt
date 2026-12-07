@@ -24,6 +24,7 @@ add_library(sdpi_core STATIC
     native/dpi_engine.cpp
     native/flow_tracker.cpp
     native/socket_monitor.cpp
+    native/dns_fixer.cpp
     native/windivert_manager.cpp
     native/ipc_server.cpp
     native/safety_manager.cpp
@@ -47,6 +48,7 @@ target_link_libraries(sdpi_core
         iphlpapi
         ws2_32
         advapi32
+        winhttp
 )
 
 add_executable(sdpi-engine

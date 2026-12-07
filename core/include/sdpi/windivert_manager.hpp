@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "sdpi/dpi_engine.hpp"
+#include "sdpi/dns_fixer.hpp"
 #include "sdpi/flow_tracker.hpp"
 #include "sdpi/process_tracker.hpp"
 #include "sdpi/socket_monitor.hpp"
@@ -17,7 +18,7 @@ namespace discorddpi {
 enum class NetworkMode : uint8_t {
     ObserveSniff = 0,  // Read-only kernel copy (SNIFF | RECV_ONLY), zero packet delay
     ObserveDivert = 1, // Narrow divert + deferred queue + 100% unchanged re-injection
-    ActiveDpi = 2,     // Process-scoped DPI engine for verified Discord flows only
+    ActiveDpi = 2,     // PID-scoped TLS/QUIC and domain-scoped DNS
 };
 
 struct EngineConfig {
@@ -26,6 +27,7 @@ struct EngineConfig {
     FlowTrackerConfig flow_config{};
     ProcessTrackerConfig process_config{};
     DpiEngineConfig dpi_config{};
+    bool dns_fix{true};
 };
 
 struct EngineStartResult {
@@ -51,6 +53,8 @@ public:
 
     void update_dpi_config(DpiEngineConfig new_dpi_config);
     [[nodiscard]] DpiEngineConfig current_dpi_config() const;
+    void set_dns_fix_enabled(bool enabled) noexcept;
+    [[nodiscard]] bool dns_fix_enabled() const noexcept;
 
     [[nodiscard]] EngineStatsSnapshot snapshot_stats() const;
     [[nodiscard]] std::vector<ProcessIdentity> active_discord_processes() const;
@@ -85,6 +89,11 @@ private:
         uint32_t packet_len,
         const void* windivert_addr) noexcept;
 
+    [[nodiscard]] bool send_packet(
+        const uint8_t* packet_bytes,
+        uint32_t packet_len,
+        const void* windivert_addr) noexcept;
+
     [[nodiscard]] bool inject_tcp_segments(
         const std::vector<std::vector<uint8_t>>& segments,
         const void* base_windivert_addr) noexcept;
@@ -94,6 +103,7 @@ private:
     FlowTracker flow_tracker_;
     SocketMonitor socket_monitor_;
     DpiEngine dpi_engine_;
+    DnsFixer dns_fixer_;
 
     void* network_handle_{nullptr};
     std::atomic<bool> running_{false};

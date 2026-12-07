@@ -193,6 +193,11 @@ struct EngineStatsSnapshot {
     uint64_t tcp_segments_injected{0};
     uint64_t quic_packets_dropped_discord{0};
 
+    uint64_t dns_queries_seen{0};
+    uint64_t dns_queries_fixed{0};
+    uint64_t dns_doh_failures{0};
+    uint64_t dns_cache_hits{0};
+
     uint64_t bytes_discord_out{0};
     uint64_t bytes_discord_in{0};
 

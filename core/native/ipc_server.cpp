@@ -301,6 +301,7 @@ std::string serialize_status_json(const IpcStatusPayload& p) {
         << ",\"split_mode\":\"" << to_string(p.dpi_config.tcp.split_mode) << "\""
         << ",\"reverse_order\":" << (p.dpi_config.tcp.reverse_order ? "true" : "false")
         << ",\"quic_strategy\":\"" << to_string(p.dpi_config.udp.quic_strategy) << "\""
+        << ",\"dns_fix\":" << (p.dns_fix ? "true" : "false")
         << ",\"target_ports\":[";
     for (std::size_t i = 0; i < p.dpi_config.tcp.target_ports.size(); ++i) {
         if (i > 0) {
@@ -336,6 +337,10 @@ std::string serialize_status_json(const IpcStatusPayload& p) {
         << ",\"tcp_packets_segmented\":" << s.tcp_packets_segmented
         << ",\"tcp_segments_injected\":" << s.tcp_segments_injected
         << ",\"quic_packets_dropped_discord\":" << s.quic_packets_dropped_discord
+        << ",\"dns_queries_seen\":" << s.dns_queries_seen
+        << ",\"dns_queries_fixed\":" << s.dns_queries_fixed
+        << ",\"dns_doh_failures\":" << s.dns_doh_failures
+        << ",\"dns_cache_hits\":" << s.dns_cache_hits
         << ",\"bytes_discord_out\":" << s.bytes_discord_out
         << ",\"bytes_discord_in\":" << s.bytes_discord_in
         << ",\"pending_enqueued\":" << s.pending_enqueued
@@ -725,6 +730,13 @@ std::string IpcServer::handle_json_line(
             } else {
                 return make_error_json("Bilinmeyen 'quic_strategy' degeri.");
             }
+        }
+
+        if (const auto it = fields.find("dns_fix"); it != fields.end()) {
+            if (it->second.kind != JsonValKind::Bool) {
+                return make_error_json("'dns_fix' boolean olmalidir.");
+            }
+            upd.dns_fix = it->second.boolean;
         }
 
         if (const auto it = fields.find("reset_discord_on_stop"); it != fields.end()) {

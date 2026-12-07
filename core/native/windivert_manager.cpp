@@ -15,6 +15,7 @@
 #include "sdpi/windivert_manager.hpp"
 
 #include <cstring>
+#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -30,7 +31,8 @@ WinDivertManager::WinDivertManager(EngineConfig config)
       process_tracker_(config_.process_config),
       flow_tracker_(process_tracker_, config_.flow_config),
       socket_monitor_(flow_tracker_, config_.enable_ipv6),
-      dpi_engine_(config_.dpi_config) {}
+      dpi_engine_(config_.dpi_config),
+      dns_fixer_(config_.dns_fix) {}
 
 WinDivertManager::~WinDivertManager() {
     stop();
@@ -42,6 +44,14 @@ void WinDivertManager::update_dpi_config(DpiEngineConfig new_dpi_config) {
 
 DpiEngineConfig WinDivertManager::current_dpi_config() const {
     return dpi_engine_.config();
+}
+
+void WinDivertManager::set_dns_fix_enabled(bool enabled) noexcept {
+    dns_fixer_.set_enabled(enabled);
+}
+
+bool WinDivertManager::dns_fix_enabled() const noexcept {
+    return dns_fixer_.enabled();
 }
 
 bool WinDivertManager::validate_filter_syntax(
@@ -77,8 +87,7 @@ std::string WinDivertManager::build_network_filter() const {
                "(udp and udp.PayloadLength > 0))";
     }
 
-    // ActiveDpi mode: surgical kernel filter targeting ONLY outbound TLS Handshake
-    // initial segments (and optionally outbound UDP 443 when QUIC policy is active).
+    // Active mode captures outbound TLS candidates, QUIC and DNS.
     const DpiEngineConfig dcfg = dpi_engine_.config();
     std::string tcp_port_clause;
     if (!dcfg.tcp.target_ports.empty()) {
@@ -95,11 +104,10 @@ std::string WinDivertManager::build_network_filter() const {
     const std::string tcp_clause =
         "(tcp" + tcp_port_clause + " and tcp.PayloadLength > 0 and tcp.Payload[0] == 0x16)";
 
-    // Always divert outbound UDP 443 in ActiveDpi mode so QUIC strategy can be toggled
-    // live via Named Pipe IPC without reopening WinDivert handles (non-Discord UDP 443
-    // and Observe mode pass through byte-for-byte unchanged).
+    // Keep both UDP ports in the filter so IPC can toggle policies on the open handle.
     return ip_clause + "!loopback and !impostor and outbound and (" + tcp_clause +
-           " or (udp and udp.DstPort == 443 and udp.PayloadLength > 0))";
+           " or (udp and udp.DstPort == 443 and udp.PayloadLength > 0)"
+           " or (udp and udp.DstPort == 53))";
 }
 
 EngineStartResult WinDivertManager::start() {
@@ -159,6 +167,17 @@ EngineStartResult WinDivertManager::start() {
     network_handle_ = nh;
     start_time_ = SteadyClock::now();
 
+    if (config_.mode == NetworkMode::ActiveDpi) {
+        try {
+            dns_fixer_.start([this](const uint8_t* packet, uint32_t len, const void* addr) {
+                return send_packet(packet, len, addr);
+            });
+        } catch (const std::system_error&) {
+            stop();
+            return EngineStartResult{false, ERROR_NOT_ENOUGH_MEMORY, "DNS is parcacigi baslatilamadi."};
+        }
+    }
+
     if (config_.mode == NetworkMode::ObserveDivert || config_.mode == NetworkMode::ActiveDpi) {
         flow_tracker_.start_pending_worker(
             [this](PendingPacket&& pkt, FlowClassification cls) {
@@ -205,6 +224,8 @@ void WinDivertManager::stop() {
     if (network_thread_.joinable()) {
         network_thread_.join();
     }
+    dns_fixer_.stop();
+
     if (housekeeping_thread_.joinable()) {
         housekeeping_thread_.join();
     }
@@ -226,19 +247,23 @@ void WinDivertManager::reinject_unchanged(
     const uint8_t* packet_bytes,
     uint32_t packet_len,
     const void* windivert_addr) noexcept {
-    if (network_handle_ == nullptr || packet_bytes == nullptr || packet_len == 0 ||
-        windivert_addr == nullptr) {
-        return;
+    (void)send_packet(packet_bytes, packet_len, windivert_addr);
+}
+
+bool WinDivertManager::send_packet(
+    const uint8_t* packet_bytes,
+    uint32_t packet_len,
+    const void* windivert_addr) noexcept {
+    if (packet_bytes == nullptr || packet_len == 0 || windivert_addr == nullptr) {
+        return false;
     }
     std::lock_guard lock(send_mutex_);
-    if (network_handle_ != nullptr) {
-        WinDivertSend(
-            static_cast<HANDLE>(network_handle_),
-            packet_bytes,
-            static_cast<UINT>(packet_len),
-            nullptr,
-            static_cast<const WINDIVERT_ADDRESS*>(windivert_addr));
-    }
+    return network_handle_ != nullptr && WinDivertSend(
+        static_cast<HANDLE>(network_handle_),
+        packet_bytes,
+        static_cast<UINT>(packet_len),
+        nullptr,
+        static_cast<const WINDIVERT_ADDRESS*>(windivert_addr));
 }
 
 bool WinDivertManager::inject_tcp_segments(
@@ -362,6 +387,16 @@ void WinDivertManager::network_thread_loop() {
             continue;
         }
 
+        // The Windows DNS Client can send queries on Discord's behalf from a shared service.
+        if (is_active_dpi && parsed.outbound &&
+            parsed.flow_key.protocol == static_cast<uint8_t>(Protocol::Udp) &&
+            parsed.flow_key.remote_port == 53) {
+            if (!dns_fixer_.try_handle(parsed, buffer.data(), recv_len, &addr)) {
+                reinject_unchanged(buffer.data(), recv_len, &addr);
+            }
+            continue;
+        }
+
         const FlowClassification cls = flow_tracker_.classify_and_account_packet(
             parsed.flow_key, parsed.outbound, recv_len);
 
@@ -449,6 +484,7 @@ EngineStatsSnapshot WinDivertManager::snapshot_stats() const {
         quic_packets_dropped_discord_.load(std::memory_order_relaxed);
 
     flow_tracker_.populate_stats(s);
+    dns_fixer_.populate_stats(s);
     return s;
 }
 

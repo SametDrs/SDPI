@@ -96,7 +96,8 @@ void print_usage() {
         << "        --reverse-frag / --no-reverse-frag   Segmentleri ters sirada gonder (varsayilan: acik)\n"
         << "        --discord-quic <disable|observe>     Discord UDP 443 QUIC politikasi (varsayilan: disable)\n"
         << "        --reset-discord-on-stop              Durduruldugunda acik Discord baglantilarini sifirla\n"
-        << "        --no-ipv6                            IPv6 kapsamini kapat\n";
+        << "        --no-ipv6                            IPv6 kapsamini kapat\n"
+        << "        --no-dns-fix                         Discord alan adlari icin DNS duzeltmesini kapat\n";
 }
 
 void print_processes_and_flows(
@@ -175,6 +176,7 @@ int main(int argc, char* argv[]) {
     std::wstring client_sid;
 
     discorddpi::DpiEngineConfig dpi_cfg{};
+    bool dns_fix = true;
     dpi_cfg.tcp.enabled = true;
     dpi_cfg.tcp.target_ports = {443, 2053, 2083, 2087, 2096, 8443};
     dpi_cfg.tcp.split_mode = discorddpi::TcpSplitMode::RecordAndSni;
@@ -235,6 +237,8 @@ int main(int argc, char* argv[]) {
             client_sid = utf8_to_wide(argv[++i]);
         } else if (arg == "--no-ipv6") {
             enable_ipv6 = false;
+        } else if (arg == "--no-dns-fix") {
+            dns_fix = false;
         } else if (arg == "--reset-discord-on-stop") {
             cli_reset_discord_on_stop = true;
         } else if (arg == "--no-reset-discord-on-stop") {
@@ -330,6 +334,7 @@ int main(int argc, char* argv[]) {
         cfg.mode = discorddpi::NetworkMode::ObserveSniff;
     }
     cfg.enable_ipv6 = enable_ipv6;
+    cfg.dns_fix = dns_fix;
     cfg.dpi_config = dpi_cfg;
 
     discorddpi::WinDivertManager engine(cfg);
@@ -385,6 +390,7 @@ int main(int argc, char* argv[]) {
                 p.enable_ipv6 = enable_ipv6;
                 p.network_filter = engine.build_network_filter();
                 p.dpi_config = engine.current_dpi_config();
+                p.dns_fix = engine.dns_fix_enabled();
                 p.stats = engine.snapshot_stats();
                 p.processes = engine.active_discord_processes();
                 p.flows = engine.active_discord_flows();
@@ -404,6 +410,9 @@ int main(int argc, char* argv[]) {
                 }
                 if (upd.quic_strategy.has_value()) {
                     current.udp.quic_strategy = *upd.quic_strategy;
+                }
+                if (upd.dns_fix.has_value()) {
+                    engine.set_dns_fix_enabled(*upd.dns_fix);
                 }
                 if (upd.reset_discord_on_stop.has_value()) {
                     reset_discord_on_stop.store(

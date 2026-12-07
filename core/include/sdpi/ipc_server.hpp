@@ -21,6 +21,7 @@ struct IpcStatusPayload {
     bool enable_ipv6{true};
     std::string network_filter{};
     DpiEngineConfig dpi_config{};
+    bool dns_fix{true};
     EngineStatsSnapshot stats{};
     std::vector<ProcessIdentity> processes{};
     std::vector<FlowRecord> flows{};
@@ -33,6 +34,7 @@ struct IpcConfigUpdate {
     std::optional<TcpSplitMode> split_mode{};
     std::optional<bool> reverse_order{};
     std::optional<QuicStrategy> quic_strategy{};
+    std::optional<bool> dns_fix{};
     std::optional<bool> reset_discord_on_stop{};
 };
 
