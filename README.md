@@ -30,32 +30,38 @@ Bu projenin geliştirilmesindeki temel çıkış noktası, klasik yöntemlerin y
 - **Tek Tıkla "Onar" (Bağlantı Onarımı):** Discord güncelleme veya ses bağlantısı döngüsünde kaldığında DNS önbelleğini temizler ve Discord ağ servisini tek tıkla yeniler.
 - **Akıllı Otomatik Mod Geçişi (Auto-Fallback):** Standart modda ISP blokajı aşılamazsa kullanıcı müdahalesine gerek kalmadan alternatif uyumluluk modlarını dener.
 - **Sistem Tepsisi Entegrasyonu:** Windows açılışında sessizce sağ altta başlayabilir; pencere kapatıldığında sistem tepsisinde çalışmaya devam eder.
-- **Çift Başlatıcı Desteği:** İster derlenmiş yerel [SDPI.exe](SDPI.exe) üzerinden çift tıklamayla, isterseniz Python kaynak kodundan doğrudan çalıştırılabilir.
+- **Alan Adı Bazlı DNS Düzeltme:** ISS'nin zehirlediği DNS cevapları yalnızca Discord alan adları için DNS-over-HTTPS (Cloudflare/Google) ile doğru adreslerle değiştirilir; diğer tüm DNS trafiğine dokunulmaz.
+- **Tek Tıkla Kurulum:** Kurulum dosyası sihirbaz sormadan kurar, kısayolları oluşturur ve uygulamayı açar.
 
 ---
 
 ## 🛠️ Hızlı Başlangıç
 
-### Yöntem 1: Doğrudan Çalıştırma (`SDPI.exe`)
-1. Projeyi indirin veya klonlayın.
-2. Ana dizindeki **`SDPI.exe`** dosyasına çift tıklayarak uygulamayı başlatın.
-3. **"Bağlantıyı Başlat"** düğmesine tıklayın ve gelen yönetici iznini (UAC) onaylayın.
+1. [Releases](https://github.com/SametDrs/DiscordDPI/releases) sayfasından **`SDPI_2.0.0_x64-setup.exe`** dosyasını indirin.
+2. Çift tıklayın ve yönetici iznini (UAC) onaylayın. Kurulum kendiliğinden tamamlanır ve SDPI açılır.
+3. Ortadaki güç düğmesine basın. Halka yeşile döndüğünde Discord trafiği yönlendiriliyordur.
 
-### Yöntem 2: Kaynak Koddan Çalıştırma (Python)
-Gereksinimleri yükleyin ve başlatın:
+Ayarlar ve günlükler `%ProgramData%\SDPI` altında tutulur. Kaldırmak için Windows "Uygulamalar" listesinden **SDPI**'yi kaldırın.
+
+### Kaynaktan derleme
 
 ```powershell
-pip install -r requirements.txt
-python -m app.main
+# 1) Paket motoru (C++ / WinDivert) -> engine/sdpi-engine.exe
+cmake -S core -B core/build -G "Visual Studio 17 2022" -A x64
+cmake --build core/build --config Release
+
+# 2) Masaüstü uygulaması (Tauri 2) ve kurulum dosyası
+cd desktop
+npm install
+npm run tauri build   # -> src-tauri/target/release/bundle/nsis/SDPI_2.0.0_x64-setup.exe
 ```
 
 ---
 
 ## ⚙️ Gereksinimler
 
-- **İşletim Sistemi:** Windows 10 / 11 (64-bit)
-- **Python (Kaynak kod için):** Python 3.10 veya üzeri
-- **Bağımlılıklar:** `PySide6>=6.7.0`, `psutil>=5.9.0`
+- **İşletim Sistemi:** Windows 10 / 11 (64-bit), WebView2 (Windows 11'de hazır gelir)
+- **Derleme için:** Visual Studio 2022 Build Tools (C++), Rust (stable), Node.js 20+
 - **Ağ Sürücüsü:** WinDivert 2.2.2 (resmî imzalı ikili dosyalar `engine/` ve `drivers/` dizininde hazırdır)
 
 ---
@@ -64,7 +70,7 @@ python -m app.main
 
 1. **Kill-Switch Yoktur:** Motor durdurulduğunda bilgisayarınızın genel internet bağlantısı asla kesilmez.
 2. **Güvenli Soket Yönetimi:** Motor kapandığında yalnızca Discord'un açık TCP oturumları ve ağ servisi sıfırlanır; diğer uygulamalar kesintisiz çalışmaya devam eder.
-3. **Korumalı IPC İletişimi:** C++ paket motoru ile Python arayüzü arasındaki iletişim, kullanıcının benzersiz SID'ine kilitlenmiş yerel Win32 Named Pipe DACL ile korunur.
+3. **Korumalı IPC İletişimi:** C++ paket motoru ile Tauri arayüzü arasındaki iletişim, kullanıcının benzersiz SID'ine kilitlenmiş yerel Win32 Named Pipe DACL ile korunur.
 
 ---
 

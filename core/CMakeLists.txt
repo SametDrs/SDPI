@@ -71,15 +71,3 @@ add_custom_command(TARGET sdpi-engine POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/../engine/WinDivert64.sys"
     COMMENT "Motor ve surucu dosyalari engine/ dizinine kopyalaniyor"
 )
-
-add_executable(SDPI WIN32
-    native/launcher.cpp
-    native/sdpi.rc
-)
-target_link_libraries(SDPI PRIVATE shell32 user32)
-add_custom_command(TARGET SDPI POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "$<TARGET_FILE:SDPI>"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../SDPI.exe"
-    COMMENT "SDPI.exe masaustu baslaticisi proje kok dizinine kopyalaniyor"
-)

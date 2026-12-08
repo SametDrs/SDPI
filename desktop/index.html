@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0D12"><title>SDPI</title>
+  <link rel="stylesheet" href="/src/styles.css">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body data-state="stopped">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+  <symbol id="i-brand" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-3.6 8.7-8 11-4.4-2.3-8-6-8-11V5z"/><path d="M7 12h3l1.6-5 2.4 9 1.6-5H18"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M6.2 5.5a9 9 0 1 0 11.6 0"/></symbol>
+  <symbol id="i-ping" viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 14 3-8 2 2h2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-dns" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></symbol>
+  <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19.6 5.3a18 18 0 0 0-4.3-1.4l-.6 1.3a16 16 0 0 0-5.4 0l-.6-1.3a18 18 0 0 0-4.3 1.4C1.7 9.4.9 13.4 1.2 17.3a17.8 17.8 0 0 0 5.3 2.8l1.1-1.8-1.7-.8.4-.3c3.6 1.6 7.8 1.6 11.4 0l.4.3-1.7.8 1.1 1.8a17.8 17.8 0 0 0 5.3-2.8c.4-4.5-.8-8.4-3.2-12ZM8.5 14.8c-1 0-1.8-.9-1.8-2.1 0-1.2.8-2.1 1.8-2.1s1.8.9 1.8 2.1c0 1.2-.8 2.1-1.8 2.1Zm7 0c-1 0-1.8-.9-1.8-2.1 0-1.2.8-2.1 1.8-2.1s1.8.9 1.8 2.1c0 1.2-.8 2.1-1.8 2.1Z"/></symbol>
+  <symbol id="i-repair" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.5 7a7 7 0 0 1 11.7.9L20 12M4 12l1.8 4.1A7 7 0 0 0 17.5 17"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m9 4 1-2h4l1 2 2 .9 2.1.1 2 3.5-1.1 2v2.8l1.1 2-2 3.5-2.2.1-2 .9-1 2h-4l-1-2-2-.9-2.1-.1-2-3.5 1.1-2v-2.8l-1.1-2 2-3.5 2.1-.1Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M6 12h12m-5-5 5 5-5 5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-11-2 14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9H3z"/></symbol>
+  </defs></svg>
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><svg class="icon" aria-hidden="true"><use href="#i-brand"></use></svg><span data-tauri-drag-region>SDPI</span></div>
+    <div class="window-actions"><button id="minimize" aria-label="Simge durumuna küçült" title="Simge durumuna küçült"><svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+    <button id="close" aria-label="Pencereyi kapat" title="Pencereyi kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+  </header>
+  <aside id="banner" role="alert" hidden><span id="message"></span><button id="dismiss" aria-label="Bildirimi kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></aside>
+  <div id="dashboard">
+    <main>
+      <section class="hero" aria-labelledby="state-title">
+        <button id="power" class="dial" aria-label="Korumayı başlat" disabled><span class="rim"></span><span class="face"><svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg></span></button>
+        <h1 id="state-title" aria-live="polite">Kapalı</h1>
+        <p id="subtitle">Bağlanmak için güç düğmesine basın.</p>
+      </section>
+      <dl class="stats"><div class="stat"><dt><svg class="icon" aria-hidden="true"><use href="#i-ping"></use></svg>Ping</dt><dd id="ping-value">—</dd></div>
+<div class="stat"><dt><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>Süre</dt><dd id="uptime">—</dd></div>
+<div class="stat"><dt><svg class="icon" aria-hidden="true"><use href="#i-dns"></use></svg>DNS düzeltme</dt><dd id="dns-value">—</dd></div></dl>
+      <section class="discord-card" aria-labelledby="discord-title">
+        <div class="discord-heading"><span class="discord-icon"><svg class="icon" aria-hidden="true"><use href="#i-discord"></use></svg></span><div><h2 id="discord-title">Discord</h2>
+          <p id="presence" class="presence">Denetleniyor…</p></div></div>
+        <div class="discord-actions"><button id="launch">Discord'u başlat <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button><button id="repair"><svg class="icon" aria-hidden="true"><use href="#i-repair"></use></svg> Bağlantıyı onar</button></div>
+      </section>
+      <p class="isolation"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>Yalnızca Discord trafiği işlenir.</p>
+    </main>
+    <footer><button id="settings-open"><svg class="icon" aria-hidden="true"><use href="#i-gear"></use></svg> Ayarlar</button><div><button id="github" title="GitHub profilini aç" aria-label="GitHub profilini aç"><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg></button><span class="version">v2.0.0</span></div></footer>
+  </div>
+  <section id="settings-panel" aria-labelledby="settings-title" inert>
+    <header class="panel-header"><button id="back" aria-label="Ana ekrana dön"><svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg></button><h1 id="settings-title">Ayarlar</h1></header>
+    <form id="settings-form">
+      <div class="settings-scroll">
+        <fieldset><legend>Genel</legend><div class="group" id="general-options"></div></fieldset>
+        <fieldset><legend>Bağlantı</legend><div class="group"><div class="split-row"><span id="split-label">Bölme modu</span>
+          <div class="segment" role="radiogroup" aria-labelledby="split-label">
+          <label><input type="radio" name="split" value="record_and_sni"><span>Akıllı</span></label>
+          <label><input type="radio" name="split" value="sni_middle"><span>SNI orta</span></label>
+          <label><input type="radio" name="split" value="first_byte"><span>İlk bayt</span></label>
+          </div></div><div id="network-options"></div></div></fieldset>
+        <fieldset><legend>Durdurunca Discord</legend><select id="stop-policy" aria-label="Durdurunca Discord">
+          <option value="reset_connections">Bağlantıları sıfırla</option><option value="keep">Dokunma</option><option value="close_discord">Kapat</option></select></fieldset>
+        <button id="logs" type="button"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg> Log klasörü</button>
+      </div>
+      <div class="panel-actions"><button id="reset" type="button">Varsayılana dön</button><button id="save" type="submit">Kaydet <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button></div>
+    </form>
+  </section>
+</body>
+</html>
