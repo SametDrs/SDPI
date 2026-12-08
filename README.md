@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" width="360" alt="SDPI arayüzü">
+  <img src="assets/ekrangoruntusu.png" width="360" alt="SDPI arayüzü">
 </p>
 
 ---
