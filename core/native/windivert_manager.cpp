@@ -146,7 +146,7 @@ std::string WinDivertManager::build_network_filter() const {
     std::string candidates = "(!impostor and (" + tcp_clause +
         " or (udp and udp.DstPort == 443 and udp.PayloadLength > 0)"
         " or (udp and udp.DstPort == 53)))";
-    if (config_.enable_ipv6) {
+    if (config_.enable_ipv6 && config_.dns_fix) {
         // Also inspect DNS sent to a link-local resolver by another network driver
         // (impostor packets; see send_packet for the loop guard). If WinDivert exposes
         // no transport header, accept only a single 8-byte atomic Fragment, Hop-by-Hop
