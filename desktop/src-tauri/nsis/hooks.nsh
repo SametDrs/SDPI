@@ -7,9 +7,9 @@
 !macro NSIS_HOOK_PREUNINSTALL
   nsExec::Exec 'taskkill /F /IM sdpi.exe /T'
   nsExec::Exec 'taskkill /F /IM sdpi-engine.exe'
-  nsExec::Exec 'schtasks /Delete /TN SDPI_AutoStart /F'
-  ReadEnvStr $0 ProgramData
-  ${If} $0 != ""
-    RMDir /r "$0\SDPI"
+  ; Real uninstall only (not when an update runs the old uninstaller):
+  ; remove the autostart task. Settings in ProgramData are kept.
+  ${If} $UpdateMode <> 1
+    nsExec::Exec 'schtasks /Delete /TN SDPI_AutoStart /F'
   ${EndIf}
 !macroend
