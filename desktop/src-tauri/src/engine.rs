@@ -31,6 +31,7 @@ impl Engine {
         if mode == "active" {
             cmd.arg("--split-mode").arg(settings["tcp_strategy"]["split_mode"].as_str().unwrap_or("record_and_sni"))
                 .arg(if settings["tcp_strategy"]["reverse_order"] == true { "--reverse-frag" } else { "--no-reverse-frag" })
+                .arg("--fake").arg(settings["engine"]["fake_mode"].as_str().unwrap_or("off"))
                 .arg("--discord-quic").arg(settings["quic_strategy"]["mode"].as_str().unwrap_or("observe"));
         }
         let child = Child::spawn(&cmd,&dir).map_err(|e| format!("Motor başlatılamadı: {e}"))?;
@@ -42,7 +43,7 @@ impl Engine {
     }
 
     pub fn requires_restart(&self, settings: &Value) -> bool {
-        ["ipv6", "dns_fix", "mode"].iter().any(|key| self.launch_config[key] != settings["engine"][key])
+        ["ipv6", "dns_fix", "mode", "fake_mode"].iter().any(|key| self.launch_config[key] != settings["engine"][key])
     }
 
     pub fn exited(&self) -> Result<Option<String>, String> {

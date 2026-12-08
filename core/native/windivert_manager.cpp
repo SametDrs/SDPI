@@ -404,17 +404,28 @@ void WinDivertManager::handle_verified_discord_packet(
 
     switch (decision.action) {
         case DpiAction::ReplaceWithSegments: {
+            bool fake_sent = false;
+            if (!decision.fake_packet.empty()) {
+                // The decoy goes out first so the DPI box classifies the flow on it.
+                try {
+                    const std::vector<std::vector<uint8_t>> fake_batch{decision.fake_packet};
+                    fake_sent = inject_tcp_segments(fake_batch, windivert_addr) == 1;
+                } catch (const std::bad_alloc&) {
+                }
+            }
             const auto injected = inject_tcp_segments(decision.segments, windivert_addr);
             if (log_.enabled()) {
                 try {
                     const std::string_view sni(reinterpret_cast<const char*>(packet_bytes) +
                         decision.sni_packet_offset, decision.sni_length);
                     const auto remote = flow_key.remote_addr.to_string();
-                    log_.write("tls split pid={} remote={}{}{}:{} sni={} split_mode={} segments_sent={}/{}",
+                    log_.write("tls split pid={} remote={}{}{}:{} sni={} split_mode={} fake={}{} segments_sent={}/{}",
                                tls_pid.value(), flow_key.is_ipv6() ? "[" : "", remote,
                                flow_key.is_ipv6() ? "]" : "", flow_key.remote_port,
                                quote_log_field(sni.empty() ? "<unavailable>" : sni),
-                               to_string(decision.split_mode), injected, decision.segments.size());
+                               to_string(decision.split_mode), to_string(decision.fake_mode),
+                               decision.fake_mode == FakeMode::None ? "" : (fake_sent ? "(sent)" : "(failed)"),
+                               injected, decision.segments.size());
                 } catch (const std::bad_alloc&) {
                 }
             }

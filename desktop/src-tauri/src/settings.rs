@@ -22,7 +22,7 @@ pub fn defaults() -> Value {
         "process_match":{"install_roots":[r"%LOCALAPPDATA%\Discord",r"%LOCALAPPDATA%\DiscordPTB",r"%LOCALAPPDATA%\DiscordCanary"],
             "required_signer":"Discord Inc.", "verify_signature":true},
         "engine":{"mode":"active", "pending_queue_timeout_ms":75,"pending_queue_max_packets":256,
-            "flow_idle_timeout_s":120,"ipv6":true,"dns_fix":true},
+            "flow_idle_timeout_s":120,"ipv6":true,"dns_fix":true,"fake_mode":"badseq"},
         "tcp_strategy":{"enabled":true,"target_ports":[443,2053,2083,2087,2096,8443],
             "split_mode":"record_and_sni","reverse_order":true},
         "udp_strategy":{"mode":"observe"}, "quic_strategy":{"mode":"drop_discord_quic_443"}
@@ -44,6 +44,7 @@ pub fn normalize(raw: &Value) -> Value {
         ("general","on_stop_discord_action",&["reset_connections","keep","close_discord"][..]),
         ("general","log_level",&["DEBUG","INFO","WARNING","ERROR"]),
         ("engine","mode",&["active","observe_divert","observe_sniff"]),
+        ("engine","fake_mode",&["off","badseq","badsum","ttl"]),
         ("tcp_strategy","split_mode",&["record_and_sni","sni_middle","first_byte"]),
         ("quic_strategy","mode",&["observe","drop_discord_quic_443"]),
     ] {

@@ -300,6 +300,8 @@ std::string serialize_status_json(const IpcStatusPayload& p) {
         << "\"tcp_enabled\":" << (p.dpi_config.tcp.enabled ? "true" : "false")
         << ",\"split_mode\":\"" << to_string(p.dpi_config.tcp.split_mode) << "\""
         << ",\"reverse_order\":" << (p.dpi_config.tcp.reverse_order ? "true" : "false")
+        << ",\"fake_mode\":\"" << to_string(p.dpi_config.tcp.fake_mode) << "\""
+        << ",\"fake_ttl\":" << static_cast<unsigned>(p.dpi_config.tcp.fake_ttl)
         << ",\"quic_strategy\":\"" << to_string(p.dpi_config.udp.quic_strategy) << "\""
         << ",\"dns_fix\":" << (p.dns_fix ? "true" : "false")
         << ",\"target_ports\":[";

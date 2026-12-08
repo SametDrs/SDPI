@@ -204,6 +204,72 @@ bool DpiEngine::split_tcp_packet(
     return true;
 }
 
+namespace {
+
+// Builds a decoy copy of a ClientHello packet with the SNI host scrambled and
+// the chosen "server will drop this" property applied. Returns empty on failure.
+std::vector<uint8_t> build_fake_client_hello(
+    const uint8_t* packet_bytes,
+    uint32_t packet_len,
+    uint32_t sni_packet_offset,
+    uint16_t sni_length,
+    FakeMode mode,
+    uint8_t fake_ttl) {
+    std::vector<uint8_t> fake;
+    if (mode == FakeMode::None || sni_length == 0 ||
+        sni_packet_offset + sni_length > packet_len) {
+        return fake;
+    }
+    try {
+        fake.assign(packet_bytes, packet_bytes + packet_len);
+    } catch (const std::bad_alloc&) {
+        return {};
+    }
+
+    // Lower-case letters keep the SNI syntactically valid but unrelated to Discord.
+    static constexpr char kDecoy[] = "wwwgooglecomstaticassetscdnupdates";
+    for (uint16_t i = 0; i < sni_length; ++i) {
+        fake[sni_packet_offset + i] = static_cast<uint8_t>(kDecoy[i % (sizeof(kDecoy) - 1)]);
+    }
+
+    PWINDIVERT_IPHDR ip_hdr = nullptr;
+    PWINDIVERT_IPV6HDR ipv6_hdr = nullptr;
+    PWINDIVERT_TCPHDR tcp_hdr = nullptr;
+    if (!WinDivertHelperParsePacket(fake.data(), static_cast<UINT>(fake.size()),
+            &ip_hdr, &ipv6_hdr, nullptr, nullptr, nullptr, &tcp_hdr,
+            nullptr, nullptr, nullptr, nullptr, nullptr) ||
+        tcp_hdr == nullptr || (ip_hdr == nullptr && ipv6_hdr == nullptr)) {
+        return {};
+    }
+
+    switch (mode) {
+        case FakeMode::BadSeq:
+            // Far behind the left window edge: the server ACKs and discards it.
+            tcp_hdr->SeqNum = WinDivertHelperHtonl(
+                WinDivertHelperNtohl(tcp_hdr->SeqNum) - 0x10000u);
+            break;
+        case FakeMode::Ttl:
+            if (ip_hdr != nullptr) {
+                ip_hdr->TTL = fake_ttl;
+            } else {
+                ipv6_hdr->HopLimit = fake_ttl;
+            }
+            break;
+        default:
+            break;
+    }
+
+    if (!WinDivertHelperCalcChecksums(fake.data(), static_cast<UINT>(fake.size()), nullptr, 0)) {
+        return {};
+    }
+    if (mode == FakeMode::BadSum) {
+        tcp_hdr->Checksum = static_cast<UINT16>(tcp_hdr->Checksum ^ 0x5A5Au);
+    }
+    return fake;
+}
+
+} // namespace
+
 DpiDecision DpiEngine::process_discord_outbound_packet(
     const uint8_t* packet_bytes,
     uint32_t packet_len,
@@ -305,6 +371,12 @@ DpiDecision DpiEngine::process_discord_outbound_packet(
             decision.sni_packet_offset = static_cast<uint32_t>(
                 static_cast<const uint8_t*>(payload_ptr) - packet_bytes) + tls_info.sni_host_offset;
             decision.sni_length = tls_info.sni_host_length;
+            decision.fake_packet = build_fake_client_hello(
+                packet_bytes, packet_len, decision.sni_packet_offset,
+                decision.sni_length, cfg.tcp.fake_mode, cfg.tcp.fake_ttl);
+            if (!decision.fake_packet.empty()) {
+                decision.fake_mode = cfg.tcp.fake_mode;
+            }
         }
     }
 

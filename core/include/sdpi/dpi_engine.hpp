@@ -14,6 +14,8 @@ struct TcpStrategyConfig {
     std::vector<uint16_t> target_ports{443, 2053, 2083, 2087, 2096, 8443}; // Empty = any remote TCP port
     TcpSplitMode split_mode{TcpSplitMode::RecordAndSni};
     bool reverse_order{true};
+    FakeMode fake_mode{FakeMode::None};
+    uint8_t fake_ttl{4}; // used only by FakeMode::Ttl
 };
 
 struct UdpStrategyConfig {
@@ -39,6 +41,8 @@ struct DpiDecision {
     uint32_t sni_packet_offset{0};
     uint16_t sni_length{0};
     std::vector<std::vector<uint8_t>> segments{};
+    std::vector<uint8_t> fake_packet{}; // empty = no decoy; sent before `segments`
+    FakeMode fake_mode{FakeMode::None};
 };
 
 class DpiEngine {

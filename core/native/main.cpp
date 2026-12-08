@@ -95,6 +95,8 @@ void print_usage() {
         << "        --duration <0..86400>           Calisma suresi sn (0 = surekli)\n"
         << "        --split-mode <record-sni|sni|first>  TCP bolme stratejisi (varsayilan: record-sni)\n"
         << "        --reverse-frag / --no-reverse-frag   Segmentleri ters sirada gonder (varsayilan: acik)\n"
+        << "        --fake <off|badseq|badsum|ttl>       Gercek ClientHello oncesi sahte paket (varsayilan: off)\n"
+        << "        --fake-ttl <1..32>                   --fake ttl icin TTL/hop limit (varsayilan: 4)\n"
         << "        --discord-quic <disable|observe>     Discord UDP 443 QUIC politikasi (varsayilan: disable)\n"
         << "        --reset-discord-on-stop              Durduruldugunda acik Discord baglantilarini sifirla\n"
         << "        --no-ipv6                            IPv6 kapsamini kapat\n"
@@ -259,6 +261,37 @@ int wmain(int argc, wchar_t* wide_argv[]) {
             dpi_cfg.tcp.reverse_order = true;
         } else if (arg == "--no-reverse-frag") {
             dpi_cfg.tcp.reverse_order = false;
+        } else if (arg == "--fake") {
+            if (i + 1 >= argc) {
+                std::cerr << "HATA: --fake deger bekliyor (off | badseq | badsum | ttl).\n";
+                return 2;
+            }
+            const std::string_view f(argv[++i]);
+            if (f == "off" || f == "none") {
+                dpi_cfg.tcp.fake_mode = discorddpi::FakeMode::None;
+            } else if (f == "badseq") {
+                dpi_cfg.tcp.fake_mode = discorddpi::FakeMode::BadSeq;
+            } else if (f == "badsum") {
+                dpi_cfg.tcp.fake_mode = discorddpi::FakeMode::BadSum;
+            } else if (f == "ttl") {
+                dpi_cfg.tcp.fake_mode = discorddpi::FakeMode::Ttl;
+            } else {
+                std::cerr << "HATA: Gecersiz --fake: " << f << "\n";
+                return 2;
+            }
+        } else if (arg == "--fake-ttl") {
+            if (i + 1 >= argc) {
+                std::cerr << "HATA: --fake-ttl deger bekliyor (1..32).\n";
+                return 2;
+            }
+            const std::string_view t(argv[++i]);
+            int ttl = 0;
+            const auto [ptr, ec] = std::from_chars(t.data(), t.data() + t.size(), ttl);
+            if (ec != std::errc{} || ptr != t.data() + t.size() || ttl < 1 || ttl > 32) {
+                std::cerr << "HATA: Gecersiz --fake-ttl: " << t << "\n";
+                return 2;
+            }
+            dpi_cfg.tcp.fake_ttl = static_cast<uint8_t>(ttl);
         } else if (arg == "--split-mode") {
             if (i + 1 >= argc) {
                 std::cerr << "HATA: --split-mode deger bekliyor (record-sni | sni | first).\n";
@@ -384,6 +417,7 @@ int wmain(int argc, wchar_t* wide_argv[]) {
                   << ", sure=" << (duration_sec == 0 ? "surekli" : std::to_string(duration_sec) + " sn")
                   << ", split=" << discorddpi::to_string(dpi_cfg.tcp.split_mode)
                   << ", reverse=" << (dpi_cfg.tcp.reverse_order ? "evet" : "hayir")
+                  << ", fake=" << discorddpi::to_string(dpi_cfg.tcp.fake_mode)
                   << ", quic=" << discorddpi::to_string(dpi_cfg.udp.quic_strategy)
                   << ")...\n";
     }

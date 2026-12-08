@@ -134,6 +134,7 @@ for (const [group, , key, title] of rows) {
 }
 
 const splits = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="split"]'));
+const fakes = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="fake"]'));
 const stopPolicy = element<HTMLSelectElement>("stop-policy");
 function openSettings() {
   if (!latest) return;
@@ -143,6 +144,7 @@ function openSettings() {
     element<HTMLInputElement>(`pref-${key}`).checked = group === "quic_strategy" ? raw === "drop_discord_quic_443" : raw === true;
   }
   splits.forEach(input => { input.checked = input.value === formBase?.tcp_strategy.split_mode; });
+  fakes.forEach(input => { input.checked = input.value === formBase?.engine.fake_mode; });
   stopPolicy.value = String(formBase.general.on_stop_discord_action);
   element("settings-panel").inert = false;
   element("dashboard").inert = true;
@@ -168,6 +170,8 @@ function collect(): Preferences {
   }
   const mode = splits.find(input => input.checked)?.value;
   if (mode && mode !== formBase.tcp_strategy.split_mode) next.tcp_strategy.split_mode = mode;
+  const fake = fakes.find(input => input.checked)?.value;
+  if (fake && fake !== formBase.engine.fake_mode) next.engine.fake_mode = fake;
   if (stopPolicy.value !== formBase.general.on_stop_discord_action) next.general.on_stop_discord_action = stopPolicy.value;
   return next;
 }

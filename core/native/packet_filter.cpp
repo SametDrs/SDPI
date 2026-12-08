@@ -88,6 +88,20 @@ const char* to_string(TcpSplitMode m) noexcept {
     }
 }
 
+const char* to_string(FakeMode m) noexcept {
+    switch (m) {
+        case FakeMode::BadSeq:
+            return "badseq";
+        case FakeMode::BadSum:
+            return "badsum";
+        case FakeMode::Ttl:
+            return "ttl";
+        case FakeMode::None:
+        default:
+            return "off";
+    }
+}
+
 const char* to_string(QuicStrategy q) noexcept {
     switch (q) {
         case QuicStrategy::DropDiscordQuic443:

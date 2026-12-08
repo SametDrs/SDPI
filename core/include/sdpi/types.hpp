@@ -47,6 +47,16 @@ enum class TcpSplitMode : uint8_t {
     RecordAndSni = 3, // 3 segments: [0..2), [2..sni_mid), [sni_mid..N)
 };
 
+// Decoy ClientHello sent ahead of the real (split) one. The decoy carries a
+// scrambled SNI and is crafted so the server discards it while a stateless or
+// first-packet DPI box consumes it.
+enum class FakeMode : uint8_t {
+    None = 0,
+    BadSeq = 1, // sequence number far outside the receive window
+    BadSum = 2, // corrupted TCP checksum
+    Ttl = 3,    // low IPv4 TTL / IPv6 hop limit, expires before the server
+};
+
 enum class QuicStrategy : uint8_t {
     Observe = 0,            // Pass Discord UDP 443 untouched
     DropDiscordQuic443 = 1, // Drop outbound UDP 443 ONLY for verified Discord PIDs
@@ -213,5 +223,6 @@ struct EngineStatsSnapshot {
 [[nodiscard]] const char* to_string(ProcessRole r) noexcept;
 [[nodiscard]] const char* to_string(TcpSplitMode m) noexcept;
 [[nodiscard]] const char* to_string(QuicStrategy q) noexcept;
+[[nodiscard]] const char* to_string(FakeMode m) noexcept;
 
 } // namespace discorddpi
