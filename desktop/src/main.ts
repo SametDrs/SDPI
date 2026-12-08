@@ -113,7 +113,7 @@ const rows = [
   ["general-options", "general", "start_minimized", "Simge durumunda başlat"],
   ["general-options", "general", "auto_connect_on_start", "Açılışta otomatik bağlan"],
   ["general-options", "general", "minimize_to_tray", "Kapatınca tepsiye küçült"],
-  ["general-options", "general", "launch_discord_on_start", "Açılışta Discord'u başlat"],
+  ["general-options", "general", "launch_discord_on_start", "Motor başlayınca Discord'u aç"],
   ["general-options", "general", "auto_fallback", "Otomatik yedek strateji"],
   ["network-options", "tcp_strategy", "reverse_order", "Ters sıra"],
   ["network-options", "engine", "ipv6", "IPv6"],

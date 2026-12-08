@@ -443,7 +443,10 @@ async fn launch_discord(app: AppHandle) -> Action {
     let state = app.state::<Shared>();
     if state.quitting.load(Ordering::Acquire) { return Ok(()); }
     let prefs = state.runtime.lock().await.prefs.clone();
-    blocking(move || if discord::detect(&prefs)?.is_empty() { discord::launch() } else { Ok(()) }).await
+    // Update.exe --processStart also brings an already running Discord to the front,
+    // so launch unconditionally instead of silently skipping a stuck instance.
+    let _ = prefs;
+    blocking(discord::launch).await
 }
 #[tauri::command]
 async fn repair_discord(app: AppHandle) -> Action {

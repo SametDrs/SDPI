@@ -116,7 +116,21 @@ pub fn launch() -> Result<(),String> {
         let name = format!("{variant}.exe");
         let updater = root.join("Update.exe");
         let (exe,arg) = if updater.is_file() { (updater,Some(name.as_str())) } else { (root.join(&name),None) };
-        if exe.is_file() { return launch_as_desktop_user(&exe,&root,arg).map_err(|e|format!("Discord başlatılamadı: {e}")); }
+        if exe.is_file() {
+            let Err(first) = launch_as_desktop_user(&exe,&root,arg) else { return Ok(()); };
+            // Fallback: let the desktop shell open Discord's Start menu shortcut unelevated.
+            if let Some(appdata) = env::var_os("APPDATA") {
+                let shortcut = Path::new(&appdata).join(r"Microsoft\Windows\Start Menu\Programs\Discord Inc").join(format!("{variant}.lnk"));
+                if shortcut.is_file() {
+                    if let Some(windir) = env::var_os("SystemRoot") {
+                        if std::process::Command::new(Path::new(&windir).join("explorer.exe")).arg(&shortcut).spawn().is_ok() {
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+            return Err(format!("Discord başlatılamadı: {first}"));
+        }
     }
     Err("Discord masaüstü uygulaması bulunamadı.".into())
 }
