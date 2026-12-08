@@ -44,7 +44,7 @@ pub fn normalize(raw: &Value) -> Value {
         ("general","on_stop_discord_action",&["reset_connections","keep","close_discord"][..]),
         ("general","log_level",&["DEBUG","INFO","WARNING","ERROR"]),
         ("engine","mode",&["active","observe_divert","observe_sniff"]),
-        ("engine","fake_mode",&["off","badseq","badsum","ttl"]),
+        ("engine","fake_mode",&["off","badseq","ttl"]),
         ("tcp_strategy","split_mode",&["record_and_sni","sni_middle","first_byte"]),
         ("quic_strategy","mode",&["observe","drop_discord_quic_443"]),
     ] {

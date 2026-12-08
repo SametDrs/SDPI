@@ -1,11 +1,15 @@
 # SDPI — Selective DPI Bypass for Discord
 
 <p align="center">
-  <img src="assets/app_icon.ico" width="96" height="96" alt="SDPI Logo">
+  <img src="assets/logo.png" width="112" height="112" alt="SDPI Logo">
   <br>
   <b>Windows 11 x64 için Discord masaüstü uygulamasına özel, süreç bazlı DPI baypas çözümü.</b>
   <br>
   <sub>Geliştirici: <a href="https://github.com/SametDrs">SametDrs</a></sub>
+</p>
+
+<p align="center">
+  <img src="assets/screenshot.png" width="360" alt="SDPI arayüzü">
 </p>
 
 ---
