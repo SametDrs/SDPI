@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any
 
-from app.constants import DEFAULT_PIPE_TOKEN_PREFIX, resolve_engine_executable
+from app.constants import DEFAULT_PIPE_TOKEN_PREFIX, LOGS_DIR, resolve_engine_executable
 from app.services.ipc_client import IpcClient, IpcError
 from app.services.process_manager import ProcessManager
 
@@ -150,6 +150,8 @@ class BackendManager:
             [
                 "--ipc",
                 "--quiet",
+                "--log-file",
+                str(LOGS_DIR / "engine.log"),
                 "--pipe-name",
                 self._pipe_token,
                 "--gui-pid",

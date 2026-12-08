@@ -100,7 +100,7 @@ public:
     std::size_t cleanup_expired_flows(TimePoint now = SteadyClock::now());
 
     // Per-flow TLS handshake stage tracking so mid-stream bulk transfers are untouched.
-    [[nodiscard]] bool allow_discord_tls_processing(const FlowKey& key) const;
+    [[nodiscard]] std::optional<uint32_t> discord_tls_pid(const FlowKey& key) const;
     void record_discord_tls_hello(const FlowKey& key);
 
     [[nodiscard]] std::vector<FlowRecord> active_discord_flows() const;

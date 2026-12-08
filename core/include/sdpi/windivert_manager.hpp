@@ -2,6 +2,7 @@
 
 #include "sdpi/dpi_engine.hpp"
 #include "sdpi/dns_fixer.hpp"
+#include "sdpi/engine_log.hpp"
 #include "sdpi/flow_tracker.hpp"
 #include "sdpi/process_tracker.hpp"
 #include "sdpi/socket_monitor.hpp"
@@ -28,6 +29,8 @@ struct EngineConfig {
     ProcessTrackerConfig process_config{};
     DpiEngineConfig dpi_config{};
     bool dns_fix{true};
+    std::filesystem::path log_path;
+    std::string start_args;
 };
 
 struct EngineStartResult {
@@ -94,11 +97,12 @@ private:
         uint32_t packet_len,
         const void* windivert_addr) noexcept;
 
-    [[nodiscard]] bool inject_tcp_segments(
+    [[nodiscard]] std::size_t inject_tcp_segments(
         const std::vector<std::vector<uint8_t>>& segments,
         const void* base_windivert_addr) noexcept;
 
     EngineConfig config_;
+    EngineLog log_;
     ProcessTracker process_tracker_;
     FlowTracker flow_tracker_;
     SocketMonitor socket_monitor_;

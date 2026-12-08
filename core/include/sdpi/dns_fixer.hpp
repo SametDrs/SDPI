@@ -7,13 +7,13 @@
 namespace discorddpi {
 
 struct EngineStatsSnapshot;
-struct ParsedPacket;
+class EngineLog;
 
 class DnsFixer {
 public:
     using SendPacket = std::function<bool(const uint8_t*, uint32_t, const void*)>;
 
-    explicit DnsFixer(bool enabled);
+    DnsFixer(bool enabled, EngineLog& log);
     ~DnsFixer();
 
     void start(SendPacket send_packet);
@@ -24,7 +24,6 @@ public:
 
     // Called for outbound UDP/53. A false result leaves reinjection to the caller.
     [[nodiscard]] bool try_handle(
-        const ParsedPacket& parsed,
         const uint8_t* packet,
         uint32_t packet_len,
         const void* windivert_addr) noexcept;

@@ -15,6 +15,7 @@
 #include "sdpi/windivert_manager.hpp"
 
 #include <cstring>
+#include <cstdio>
 #include <system_error>
 #include <unordered_map>
 #include <unordered_set>
@@ -26,13 +27,50 @@ static_assert(
     sizeof(WINDIVERT_ADDRESS) <= sizeof(PendingPacket{}.raw_windivert_addr),
     "PendingPacket::raw_windivert_addr must hold WINDIVERT_ADDRESS");
 
+namespace {
+
+// Decrements the IPv4 TTL (incremental header checksum update, RFC 1624) or the
+// IPv6 hop limit (not covered by any checksum). Returns false if the packet
+// must be dropped because the limit would reach zero or the header is invalid.
+bool decrement_hop_limit(uint8_t* packet, uint32_t packet_len) noexcept {
+    if (packet_len == 0) {
+        return false;
+    }
+    const unsigned version = packet[0] >> 4;
+    if (version == 6) {
+        if (packet_len < 40 || packet[7] <= 1) {
+            return false;
+        }
+        --packet[7];
+        return true;
+    }
+    if (version != 4 || packet_len < 20 || packet[8] <= 1) {
+        return false;
+    }
+    const auto word = [&](std::size_t offset) {
+        return static_cast<uint32_t>((packet[offset] << 8) | packet[offset + 1]);
+    };
+    const uint32_t old_word = word(8);
+    --packet[8];
+    uint32_t sum = (~word(10) & 0xffffu) + (~old_word & 0xffffu) + word(8);
+    sum = (sum & 0xffffu) + (sum >> 16);
+    sum = (sum & 0xffffu) + (sum >> 16);
+    const auto checksum = static_cast<uint16_t>(~sum);
+    packet[10] = static_cast<uint8_t>(checksum >> 8);
+    packet[11] = static_cast<uint8_t>(checksum);
+    return true;
+}
+
+} // namespace
+
 WinDivertManager::WinDivertManager(EngineConfig config)
     : config_(std::move(config)),
+      log_(config_.log_path),
       process_tracker_(config_.process_config),
       flow_tracker_(process_tracker_, config_.flow_config),
       socket_monitor_(flow_tracker_, config_.enable_ipv6),
       dpi_engine_(config_.dpi_config),
-      dns_fixer_(config_.dns_fix) {}
+      dns_fixer_(config_.dns_fix, log_) {}
 
 WinDivertManager::~WinDivertManager() {
     stop();
@@ -105,9 +143,22 @@ std::string WinDivertManager::build_network_filter() const {
         "(tcp" + tcp_port_clause + " and tcp.PayloadLength > 0 and tcp.Payload[0] == 0x16)";
 
     // Keep both UDP ports in the filter so IPC can toggle policies on the open handle.
-    return ip_clause + "!loopback and !impostor and outbound and (" + tcp_clause +
-           " or (udp and udp.DstPort == 443 and udp.PayloadLength > 0)"
-           " or (udp and udp.DstPort == 53))";
+    std::string candidates = "(!impostor and (" + tcp_clause +
+        " or (udp and udp.DstPort == 443 and udp.PayloadLength > 0)"
+        " or (udp and udp.DstPort == 53)))";
+    if (config_.enable_ipv6) {
+        // Also inspect DNS sent to a link-local resolver by another network driver
+        // (impostor packets; see send_packet for the loop guard). If WinDivert exposes
+        // no transport header, accept only a single 8-byte atomic Fragment, Hop-by-Hop
+        // or Destination Options header directly followed by a UDP header to port 53.
+        candidates += " or (ipv6 and ipv6.DstAddr >= fe80:: and "
+            "ipv6.DstAddr <= febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff and "
+            "((udp and udp.DstPort == 53) or (!tcp and !udp and "
+            "packet[40] == 17 and packet[50] == 0 and packet[51] == 53 and "
+            "((ipv6.NextHdr == 44 and packet[42] == 0 and packet[43] == 0) or "
+            "((ipv6.NextHdr == 0 or ipv6.NextHdr == 60) and packet[41] == 0)))))";
+    }
+    return ip_clause + "outbound and !loopback and (" + candidates + ")";
 }
 
 EngineStartResult WinDivertManager::start() {
@@ -116,6 +167,12 @@ EngineStartResult WinDivertManager::start() {
     }
 
     const std::string net_filter = build_network_filter();
+    if (!config_.log_path.empty() && !log_.enabled()) {
+        std::fputs("UYARI: --log-file dosyasi acilamadi.\n", stderr);
+    }
+    log_.write("engine start args={} ipv6={} dns_fix={}", config_.start_args,
+               config_.enable_ipv6, dns_fixer_.enabled());
+    log_.write("WinDivert NETWORK filter={}", net_filter);
     std::string filter_err;
     if (!validate_filter_syntax(net_filter, filter_err)) {
         return EngineStartResult{
@@ -257,20 +314,38 @@ bool WinDivertManager::send_packet(
     if (packet_bytes == nullptr || packet_len == 0 || windivert_addr == nullptr) {
         return false;
     }
+    const auto* addr = static_cast<const WINDIVERT_ADDRESS*>(windivert_addr);
+    std::vector<uint8_t> impostor_copy;
+    if (addr->Impostor) {
+        // An impostor packet was injected by another driver, which may divert our
+        // reinjection again. As documented by WinDivert, decrement the TTL / hop
+        // limit on every pass and drop the packet at zero so a loop terminates.
+        try {
+            impostor_copy.assign(packet_bytes, packet_bytes + packet_len);
+        } catch (const std::bad_alloc&) {
+            SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return false;
+        }
+        if (!decrement_hop_limit(impostor_copy.data(), packet_len)) {
+            SetLastError(ERROR_HOST_UNREACHABLE);
+            return false;
+        }
+        packet_bytes = impostor_copy.data();
+    }
     std::lock_guard lock(send_mutex_);
     return network_handle_ != nullptr && WinDivertSend(
         static_cast<HANDLE>(network_handle_),
         packet_bytes,
         static_cast<UINT>(packet_len),
         nullptr,
-        static_cast<const WINDIVERT_ADDRESS*>(windivert_addr));
+        addr);
 }
 
-bool WinDivertManager::inject_tcp_segments(
+std::size_t WinDivertManager::inject_tcp_segments(
     const std::vector<std::vector<uint8_t>>& segments,
     const void* base_windivert_addr) noexcept {
     if (network_handle_ == nullptr || segments.empty() || base_windivert_addr == nullptr) {
-        return false;
+        return 0;
     }
 
     WINDIVERT_ADDRESS seg_addr = *static_cast<const WINDIVERT_ADDRESS*>(base_windivert_addr);
@@ -279,23 +354,24 @@ bool WinDivertManager::inject_tcp_segments(
 
     std::lock_guard lock(send_mutex_);
     if (network_handle_ == nullptr) {
-        return false;
+        return 0;
     }
 
-    for (std::size_t i = 0; i < segments.size(); ++i) {
-        const auto& seg = segments[i];
+    std::size_t injected = 0;
+    for (const auto& seg : segments) {
         const BOOL sent = WinDivertSend(
             static_cast<HANDLE>(network_handle_),
             seg.data(),
             static_cast<UINT>(seg.size()),
             nullptr,
             &seg_addr);
-        if (!sent && i == 0) {
+        if (!sent && injected == 0) {
             // Nothing put on wire yet -> allow caller to fall back to unchanged original!
-            return false;
+            return 0;
         }
+        injected += sent ? 1u : 0u;
     }
-    return true;
+    return injected;
 }
 
 void WinDivertManager::handle_verified_discord_packet(
@@ -309,10 +385,13 @@ void WinDivertManager::handle_verified_discord_packet(
         return;
     }
 
-    if (flow_key.protocol == static_cast<uint8_t>(Protocol::Tcp) &&
-        !flow_tracker_.allow_discord_tls_processing(flow_key)) {
-        reinject_unchanged(packet_bytes, packet_len, windivert_addr);
-        return;
+    std::optional<uint32_t> tls_pid;
+    if (flow_key.protocol == static_cast<uint8_t>(Protocol::Tcp)) {
+        tls_pid = flow_tracker_.discord_tls_pid(flow_key);
+        if (!tls_pid) {
+            reinject_unchanged(packet_bytes, packet_len, windivert_addr);
+            return;
+        }
     }
 
     const DpiDecision decision = dpi_engine_.process_discord_outbound_packet(
@@ -325,11 +404,25 @@ void WinDivertManager::handle_verified_discord_packet(
 
     switch (decision.action) {
         case DpiAction::ReplaceWithSegments: {
-            if (inject_tcp_segments(decision.segments, windivert_addr)) {
+            const auto injected = inject_tcp_segments(decision.segments, windivert_addr);
+            if (log_.enabled()) {
+                try {
+                    const std::string_view sni(reinterpret_cast<const char*>(packet_bytes) +
+                        decision.sni_packet_offset, decision.sni_length);
+                    const auto remote = flow_key.remote_addr.to_string();
+                    log_.write("tls split pid={} remote={}{}{}:{} sni={} split_mode={} segments_sent={}/{}",
+                               tls_pid.value(), flow_key.is_ipv6() ? "[" : "", remote,
+                               flow_key.is_ipv6() ? "]" : "", flow_key.remote_port,
+                               quote_log_field(sni.empty() ? "<unavailable>" : sni),
+                               to_string(decision.split_mode), injected, decision.segments.size());
+                } catch (const std::bad_alloc&) {
+                }
+            }
+            if (injected != 0) {
                 packets_modified_.fetch_add(1, std::memory_order_relaxed);
                 tcp_packets_segmented_.fetch_add(1, std::memory_order_relaxed);
                 tcp_segments_injected_.fetch_add(
-                    decision.segments.size(), std::memory_order_relaxed);
+                    injected, std::memory_order_relaxed);
             } else {
                 // Fail-open safety: re-inject original packet unchanged.
                 reinject_unchanged(packet_bytes, packet_len, windivert_addr);
@@ -376,6 +469,20 @@ void WinDivertManager::network_thread_loop() {
 
         packets_seen_total_.fetch_add(1, std::memory_order_relaxed);
 
+        // DNS can originate from the shared Windows resolver. Read the IP/UDP
+        // headers directly before requiring a WinDivert TCP/UDP five-tuple.
+        if (is_active_dpi && addr.Outbound &&
+            dns_fixer_.try_handle(buffer.data(), recv_len, &addr)) {
+            continue;
+        }
+
+        // Impostor packets (only link-local DNS candidates) never enter flow
+        // tracking or DPI; send_packet applies the hop-limit loop guard.
+        if (addr.Impostor && !is_sniff) {
+            reinject_unchanged(buffer.data(), recv_len, &addr);
+            continue;
+        }
+
         const ParsedPacket parsed =
             PacketFilter::parse(buffer.data(), recv_len, addr.Outbound != 0);
 
@@ -391,9 +498,7 @@ void WinDivertManager::network_thread_loop() {
         if (is_active_dpi && parsed.outbound &&
             parsed.flow_key.protocol == static_cast<uint8_t>(Protocol::Udp) &&
             parsed.flow_key.remote_port == 53) {
-            if (!dns_fixer_.try_handle(parsed, buffer.data(), recv_len, &addr)) {
-                reinject_unchanged(buffer.data(), recv_len, &addr);
-            }
+            reinject_unchanged(buffer.data(), recv_len, &addr);
             continue;
         }
 

@@ -91,6 +91,7 @@ void print_usage() {
         << "        --client-sid <SID>              Named Pipe DACL istemci kullanici SID'i\n"
         << "        --gui-pid <pid>                 Ebeveyn GUI surec watchdog'u\n"
         << "        --quiet                         Periyodik konsol ciktisini kapat\n"
+        << "        --log-file <path>               DNS ve TLS olaylarini dosyaya yaz\n"
         << "        --duration <0..86400>           Calisma suresi sn (0 = surekli)\n"
         << "        --split-mode <record-sni|sni|first>  TCP bolme stratejisi (varsayilan: record-sni)\n"
         << "        --reverse-frag / --no-reverse-frag   Segmentleri ters sirada gonder (varsayilan: acik)\n"
@@ -160,8 +161,13 @@ int run_check_processes() {
 
 } // namespace
 
-int main(int argc, char* argv[]) {
+int wmain(int argc, wchar_t* wide_argv[]) {
     SetConsoleOutputCP(CP_UTF8);
+    std::vector<std::string> argv;
+    for (int i = 0; i < argc; ++i) {
+        argv.push_back(wide_to_utf8(wide_argv[i]));
+    }
+    std::filesystem::path log_path;
 
     enum class CliCommand { None, Help, CheckProcesses, ObserveSniff, ObserveDivert, ActiveDpi };
     CliCommand cmd = CliCommand::None;
@@ -219,6 +225,12 @@ int main(int argc, char* argv[]) {
             }
         } else if (arg == "--quiet") {
             quiet_console = true;
+        } else if (arg == "--log-file") {
+            if (i + 1 >= argc || argv[i + 1].empty()) {
+                std::cerr << "HATA: --log-file bir dosya yolu bekliyor.\n";
+                return 2;
+            }
+            log_path = wide_argv[++i];
         } else if (arg == "--pipe-name") {
             if (i + 1 >= argc) {
                 std::cerr << "HATA: --pipe-name bir belirtec bekliyor.\n";
@@ -336,6 +348,16 @@ int main(int argc, char* argv[]) {
     cfg.enable_ipv6 = enable_ipv6;
     cfg.dns_fix = dns_fix;
     cfg.dpi_config = dpi_cfg;
+    cfg.log_path = log_path;
+    if (!log_path.empty()) {
+        for (int i = 1; i < argc; ++i) {
+            if (i > 1) {
+                cfg.start_args += ' ';
+            }
+            const bool redact = argv[i - 1] == "--pipe-name" || argv[i - 1] == "--client-sid";
+            cfg.start_args += discorddpi::quote_log_field(redact ? "<redacted>" : argv[i]);
+        }
+    }
 
     discorddpi::WinDivertManager engine(cfg);
     std::string watchdog_warning;

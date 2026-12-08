@@ -592,19 +592,14 @@ std::size_t FlowTracker::cleanup_expired_flows(TimePoint now) {
     return removed;
 }
 
-bool FlowTracker::allow_discord_tls_processing(const FlowKey& key) const {
+std::optional<uint32_t> FlowTracker::discord_tls_pid(const FlowKey& key) const {
     std::shared_lock lock(flow_mutex_);
     const auto it = flows_.find(key);
-    if (it == flows_.end()) {
-        return false;
+    if (it == flows_.end() || it->second.classification != FlowClassification::Discord ||
+        it->second.tls_established || it->second.tls_hellos_processed >= 4) {
+        return std::nullopt;
     }
-    if (it->second.classification != FlowClassification::Discord) {
-        return false;
-    }
-    if (it->second.tls_established || it->second.tls_hellos_processed >= 4) {
-        return false;
-    }
-    return true;
+    return it->second.pid;
 }
 
 void FlowTracker::record_discord_tls_hello(const FlowKey& key) {

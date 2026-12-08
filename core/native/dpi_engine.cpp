@@ -300,6 +300,12 @@ DpiDecision DpiEngine::process_discord_outbound_packet(
             cfg.tcp.reverse_order,
             decision.segments)) {
         decision.action = DpiAction::ReplaceWithSegments;
+        decision.split_mode = cfg.tcp.split_mode;
+        if (tls_info.has_sni) {
+            decision.sni_packet_offset = static_cast<uint32_t>(
+                static_cast<const uint8_t*>(payload_ptr) - packet_bytes) + tls_info.sni_host_offset;
+            decision.sni_length = tls_info.sni_host_length;
+        }
     }
 
     return decision;
